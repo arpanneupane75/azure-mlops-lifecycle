@@ -1,11 +1,17 @@
 
 from contextlib import asynccontextmanager
 from pathlib import Path
+from typing import Annotated
 
 import joblib
 import pandas as pd
 from fastapi import FastAPI, HTTPException
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    model_validator,
+)
 
 
 MODEL_NAME = "breast-cancer-classifier"
@@ -51,41 +57,60 @@ FEATURE_NAMES = [
 ]
 
 
+PositiveValue = Annotated[float, Field(gt=0)]
+NonNegativeValue = Annotated[float, Field(ge=0)]
+
+
 class PredictionRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    mean_radius: float = Field(alias="mean radius", gt=0)
-    mean_texture: float = Field(alias="mean texture", gt=0)
-    mean_perimeter: float = Field(alias="mean perimeter", gt=0)
-    mean_area: float = Field(alias="mean area", gt=0)
-    mean_smoothness: float = Field(alias="mean smoothness", gt=0)
-    mean_compactness: float = Field(alias="mean compactness", gt=0)
-    mean_concavity: float = Field(alias="mean concavity", ge=0)
-    mean_concave_points: float = Field(alias="mean concave points", ge=0)
-    mean_symmetry: float = Field(alias="mean symmetry", gt=0)
-    mean_fractal_dimension: float = Field(alias="mean fractal dimension", gt=0)
+    mean_radius: PositiveValue = Field(alias="mean radius")
+    mean_texture: PositiveValue = Field(alias="mean texture")
+    mean_perimeter: PositiveValue = Field(alias="mean perimeter")
+    mean_area: PositiveValue = Field(alias="mean area")
+    mean_smoothness: PositiveValue = Field(alias="mean smoothness")
+    mean_compactness: PositiveValue = Field(alias="mean compactness")
+    mean_concavity: NonNegativeValue = Field(alias="mean concavity")
+    mean_concave_points: NonNegativeValue = Field(alias="mean concave points")
+    mean_symmetry: PositiveValue = Field(alias="mean symmetry")
+    mean_fractal_dimension: PositiveValue = Field(alias="mean fractal dimension")
 
-    radius_error: float = Field(alias="radius error", gt=0)
-    texture_error: float = Field(alias="texture error", gt=0)
-    perimeter_error: float = Field(alias="perimeter error", gt=0)
-    area_error: float = Field(alias="area error", gt=0)
-    smoothness_error: float = Field(alias="smoothness error", gt=0)
-    compactness_error: float = Field(alias="compactness error", gt=0)
-    concavity_error: float = Field(alias="concavity error", ge=0)
-    concave_points_error: float = Field(alias="concave points error", ge=0)
-    symmetry_error: float = Field(alias="symmetry error", gt=0)
-    fractal_dimension_error: float = Field(alias="fractal dimension error", gt=0)
+    radius_error: PositiveValue = Field(alias="radius error")
+    texture_error: PositiveValue = Field(alias="texture error")
+    perimeter_error: PositiveValue = Field(alias="perimeter error")
+    area_error: PositiveValue = Field(alias="area error")
+    smoothness_error: PositiveValue = Field(alias="smoothness error")
+    compactness_error: PositiveValue = Field(alias="compactness error")
+    concavity_error: NonNegativeValue = Field(alias="concavity error")
+    concave_points_error: NonNegativeValue = Field(alias="concave points error")
+    symmetry_error: PositiveValue = Field(alias="symmetry error")
+    fractal_dimension_error: PositiveValue = Field(alias="fractal dimension error")
 
-    worst_radius: float = Field(alias="worst radius", gt=0)
-    worst_texture: float = Field(alias="worst texture", gt=0)
-    worst_perimeter: float = Field(alias="worst perimeter", gt=0)
-    worst_area: float = Field(alias="worst area", gt=0)
-    worst_smoothness: float = Field(alias="worst smoothness", gt=0)
-    worst_compactness: float = Field(alias="worst compactness", gt=0)
-    worst_concavity: float = Field(alias="worst concavity", ge=0)
-    worst_concave_points: float = Field(alias="worst concave points", ge=0)
-    worst_symmetry: float = Field(alias="worst symmetry", gt=0)
-    worst_fractal_dimension: float = Field(alias="worst fractal dimension", gt=0)
+    worst_radius: PositiveValue = Field(alias="worst radius")
+    worst_texture: PositiveValue = Field(alias="worst texture")
+    worst_perimeter: PositiveValue = Field(alias="worst perimeter")
+    worst_area: PositiveValue = Field(alias="worst area")
+    worst_smoothness: PositiveValue = Field(alias="worst smoothness")
+    worst_compactness: PositiveValue = Field(alias="worst compactness")
+    worst_concavity: NonNegativeValue = Field(alias="worst concavity")
+    worst_concave_points: NonNegativeValue = Field(alias="worst concave points")
+    worst_symmetry: PositiveValue = Field(alias="worst symmetry")
+    worst_fractal_dimension: PositiveValue = Field(alias="worst fractal dimension")
+
+
+class PredictionArrayRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    features: list[float] = Field(min_length=30, max_length=30)
+
+    @model_validator(mode="after")
+    def validate_features(self):
+        for index, value in enumerate(self.features):
+            if value < 0:
+                raise ValueError(
+                    f"Feature at position {index} cannot be negative."
+                )
+        return self
 
 
 model = None
@@ -105,23 +130,12 @@ async def lifespan(app: FastAPI):
 app = FastAPI(
     title="Breast Cancer Classification API",
     description="API serving a registered and exported MLflow model.",
-    version="1.0.0",
+    version="1.1.0",
     lifespan=lifespan,
 )
 
 
-@app.get("/health")
-def health():
-    return {
-        "status": "healthy",
-        "model": MODEL_NAME,
-        "model_alias": MODEL_ALIAS,
-    }
-
-
-@app.post("/predict")
-def predict(request: PredictionRequest):
-
+def make_prediction(features):
     if model is None:
         raise HTTPException(
             status_code=503,
@@ -129,10 +143,8 @@ def predict(request: PredictionRequest):
         )
 
     try:
-        input_data = request.model_dump(by_alias=True)
-
         input_df = pd.DataFrame(
-            [[input_data[name] for name in FEATURE_NAMES]],
+            [features],
             columns=FEATURE_NAMES,
         )
 
@@ -157,3 +169,29 @@ def predict(request: PredictionRequest):
             status_code=500,
             detail=f"Prediction failed: {str(error)}",
         ) from error
+
+
+@app.get("/health")
+def health():
+    return {
+        "status": "healthy" if model is not None else "unavailable",
+        "model": MODEL_NAME,
+        "model_alias": MODEL_ALIAS,
+    }
+
+
+@app.post("/predict")
+def predict(request: PredictionRequest):
+    input_data = request.model_dump(by_alias=True)
+
+    features = [
+        input_data[name]
+        for name in FEATURE_NAMES
+    ]
+
+    return make_prediction(features)
+
+
+@app.post("/predict/array")
+def predict_array(request: PredictionArrayRequest):
+    return make_prediction(request.features)

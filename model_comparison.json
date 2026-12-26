@@ -1,0 +1,42 @@
+{
+    "experiment": "Breast Cancer Classification",
+    "dataset_sha256": "b6e898f01e11ad79b5bd71b3096c58e40c950bc1f40c22d0886e2af422658297",
+    "selection_metric": "cv_mean_f1",
+    "selected_model": "logistic_regression",
+    "models": {
+        "logistic_regression": {
+            "mean_scores": {
+                "accuracy": 0.9780219780219781,
+                "precision": 0.9794715236366779,
+                "recall": 0.9859649122807017,
+                "f1": 0.9825442464894886,
+                "roc_auc": 0.9958720330237357
+            },
+            "std_scores": {
+                "accuracy": 0.009828870230768321,
+                "precision": 0.01622860446208697,
+                "recall": 0.013128622409733132,
+                "f1": 0.007752336477690741,
+                "roc_auc": 0.004960006126191094
+            },
+            "run_id": "7ecf81447642456fafa4c1bf649f3d62"
+        },
+        "random_forest": {
+            "mean_scores": {
+                "accuracy": 0.9626373626373628,
+                "precision": 0.9721943573667712,
+                "recall": 0.9684210526315787,
+                "f1": 0.9700273492058795,
+                "roc_auc": 0.9894220846233228
+            },
+            "std_scores": {
+                "accuracy": 0.01785502946073838,
+                "precision": 0.017182458455308733,
+                "recall": 0.025784102555612396,
+                "f1": 0.014628160171135949,
+                "roc_auc": 0.008635804094664785
+            },
+            "run_id": "ae3a700bcb074fa3badd91599add3346"
+        }
+    }
+}

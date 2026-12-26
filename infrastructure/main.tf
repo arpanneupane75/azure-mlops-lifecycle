@@ -98,7 +98,7 @@ resource "azurerm_container_app" "api" {
 
     container {
       name   = "breast-cancer-api"
-      image  = "${azurerm_container_registry.main.login_server}/breast-cancer-api:v2"
+      image  = "${azurerm_container_registry.main.login_server}/breast-cancer-api:${var.image_tag}"
       cpu    = 0.25
       memory = "0.5Gi"
     }

@@ -1,0 +1,15 @@
+
+.venv/
+venv/
+.git/
+.pytest_cache/
+__pycache__/
+*.pyc
+mlruns/
+mlartifacts/
+data/
+tests/
+evaluation_results.json
+model_comparison.json
+requirements.txt
+requirements-lock.txt
